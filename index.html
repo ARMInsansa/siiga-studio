@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Siiga Studio — Design Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+–bg:          #0f0f11;
+–surface:     #18181c;
+–surface2:    #222228;
+–border:      #2e2e36;
+–accent:      #7c6af7;
+–accent2:     #5eead4;
+–text:        #e8e8f0;
+–text2:       #8888a0;
+–text3:       #55556a;
+–danger:      #f87171;
+–canvas-bg:   #1a1a22;
+–toolbar-h:   52px;
+–sidebar-w:   220px;
+–prop-w:      240px;
+–radius:      8px;
+–radius-sm:   5px;
+–shadow:      0 4px 24px rgba(0,0,0,.45);
+–glow:        0 0 0 2px rgba(124,106,247,.45);
+}
+
+html, body { height: 100%; background: var(–bg); color: var(–text); font-family: ‘DM Sans’, sans-serif; font-size: 13px; overflow: hidden; }
+
+/* ── Layout ─────────────────────────────────────────── */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+#topbar {
+height: var(–toolbar-h);
+background: var(–surface);
+border-bottom: 1px solid var(–border);
+display: flex; align-items: center;
+padding: 0 14px;
+gap: 8px;
+flex-shrink: 0;
+z-index: 100;
+}
+
+#workspace {
+flex: 1; display: flex; overflow: hidden;
+}
+
+#sidebar {
+width: var(–sidebar-w);
+background: var(–surface);
+border-right: 1px solid var(–border);
+display: flex; flex-direction: column;
+flex-shrink: 0;
+overflow: hidden;
+}
+
+#canvas-area {
+flex: 1;
+background: var(–canvas-bg);
+display: flex; align-items: center; justify-content: center;
+overflow: auto;
+position: relative;
+background-image: radial-gradient(circle at 1px 1px, #2a2a35 1px, transparent 0);
+background-size: 24px 24px;
+}
+
+#canvas-wrap {
+position: relative;
+filter: drop-shadow(0 12px 48px rgba(0,0,0,.6));
+transition: transform .2s;
+}
+
+#canvas-wrap canvas { display: block; border-radius: 2px; }
+
+#props-panel {
+width: var(–prop-w);
+background: var(–surface);
+border-left: 1px solid var(–border);
+display: flex; flex-direction: column;
+flex-shrink: 0;
+overflow-y: auto;
+transition: width .2s;
+}
+#props-panel.hidden { width: 0; overflow: hidden; }
+
+/* ── Topbar ──────────────────────────────────────────── */
+.logo {
+font-family: ‘Instrument Serif’, serif;
+font-size: 19px;
+letter-spacing: -.3px;
+color: var(–text);
+margin-right: 10px;
+white-space: nowrap;
+}
+.logo span { color: var(–accent); }
+
+.tb-sep { width: 1px; height: 24px; background: var(–border); margin: 0 4px; flex-shrink: 0; }
+
+.tb-btn {
+display: flex; align-items: center; gap: 6px;
+padding: 6px 10px;
+border: none; background: none;
+color: var(–text2);
+border-radius: var(–radius-sm);
+cursor: pointer;
+font-size: 12px; font-family: inherit;
+white-space: nowrap;
+transition: background .12s, color .12s;
+}
+.tb-btn:hover { background: var(–surface2); color: var(–text); }
+.tb-btn.active { background: rgba(124,106,247,.15); color: var(–accent); }
+.tb-btn svg { flex-shrink: 0; }
+
+.tb-spacer { flex: 1; }
+
+.tb-badge {
+font-size: 10px; font-family: ‘DM Mono’, monospace;
+background: rgba(124,106,247,.18);
+color: var(–accent);
+padding: 2px 7px;
+border-radius: 20px;
+}
+
+/* zoom control */
+#zoom-ctrl {
+display: flex; align-items: center; gap: 2px;
+}
+#zoom-val {
+font-size: 11px; font-family: ‘DM Mono’, monospace;
+color: var(–text2); width: 44px; text-align: center;
+}
+
+/* ── Sidebar ─────────────────────────────────────────── */
+.sidebar-tabs {
+display: flex;
+border-bottom: 1px solid var(–border);
+flex-shrink: 0;
+}
+.sidebar-tab {
+flex: 1; padding: 12px 0;
+text-align: center; font-size: 11px;
+color: var(–text3);
+cursor: pointer;
+border: none; background: none;
+border-bottom: 2px solid transparent;
+margin-bottom: -1px;
+transition: color .12s, border-color .12s;
+font-family: inherit;
+font-weight: 500;
+letter-spacing: .3px;
+text-transform: uppercase;
+}
+.sidebar-tab.active { color: var(–accent); border-bottom-color: var(–accent); }
+
+.sidebar-body { flex: 1; overflow-y: auto; padding: 12px; }
+
+.sidebar-section { margin-bottom: 18px; }
+.sidebar-section-title {
+font-size: 10px; font-weight: 600; letter-spacing: .8px;
+text-transform: uppercase; color: var(–text3);
+margin-bottom: 8px;
+}
+
+/* element buttons grid */
+.elem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.elem-btn {
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+gap: 7px; padding: 14px 8px;
+background: var(–surface2);
+border: 1px solid var(–border);
+border-radius: var(–radius);
+cursor: pointer; color: var(–text2);
+font-size: 11px; font-family: inherit;
+transition: all .15s;
+}
+.elem-btn:hover { background: rgba(124,106,247,.1); border-color: var(–accent); color: var(–text); transform: translateY(-1px); }
+.elem-btn svg { color: var(–accent); }
+
+/* shape palette */
+.shape-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.shape-chip {
+width: 42px; height: 42px;
+background: var(–surface2); border: 1px solid var(–border);
+border-radius: var(–radius-sm);
+display: flex; align-items: center; justify-content: center;
+cursor: pointer; transition: all .15s;
+}
+.shape-chip:hover { border-color: var(–accent); background: rgba(124,106,247,.12); transform: scale(1.06); }
+
+/* color swatches */
+.swatch-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.swatch {
+width: 24px; height: 24px; border-radius: 50%;
+cursor: pointer; border: 2px solid transparent;
+transition: transform .12s, border-color .12s;
+}
+.swatch:hover { transform: scale(1.18); border-color: var(–text2); }
+
+/* template cards */
+.template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.template-card {
+aspect-ratio: 3/4;
+border-radius: var(–radius);
+cursor: pointer; overflow: hidden;
+border: 1px solid var(–border);
+transition: transform .15s, border-color .15s;
+position: relative;
+}
+.template-card:hover { transform: translateY(-2px); border-color: var(–accent); }
+.template-card canvas { width: 100% !important; height: 100% !important; display: block; }
+.template-label {
+position: absolute; bottom: 0; left: 0; right: 0;
+background: linear-gradient(transparent, rgba(0,0,0,.75));
+color: #fff; font-size: 10px; padding: 12px 8px 6px;
+}
+
+/* AI tab */
+.ai-header {
+display: flex; align-items: center; gap: 8px;
+margin-bottom: 14px;
+}
+.ai-badge {
+font-size: 9px; font-weight: 700; letter-spacing: .6px;
+text-transform: uppercase;
+background: linear-gradient(135deg, var(–accent), var(–accent2));
+color: #fff; padding: 2px 7px; border-radius: 20px;
+}
+
+textarea {
+width: 100%; background: var(–surface2);
+border: 1px solid var(–border);
+border-radius: var(–radius);
+color: var(–text); font-family: inherit; font-size: 12px;
+padding: 10px 12px; resize: none; outline: none;
+transition: border-color .15s;
+line-height: 1.5;
+}
+textarea:focus { border-color: var(–accent); }
+
+.ai-btn {
+width: 100%; margin-top: 8px;
+padding: 10px;
+background: linear-gradient(135deg, var(–accent), #9f8dff);
+border: none; border-radius: var(–radius);
+color: #fff; font-family: inherit; font-weight: 600; font-size: 12px;
+cursor: pointer; transition: opacity .15s, transform .1s;
+display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.ai-btn:hover { opacity: .88; transform: translateY(-1px); }
+.ai-btn:active { transform: translateY(0); }
+.ai-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+.ai-note {
+font-size: 10px; color: var(–text3); margin-top: 10px;
+line-height: 1.5; text-align: center;
+}
+
+/* style presets row */
+.style-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+.style-chip {
+padding: 4px 9px; font-size: 10px;
+background: var(–surface2); border: 1px solid var(–border);
+border-radius: 20px; cursor: pointer; color: var(–text2);
+transition: all .12s;
+}
+.style-chip:hover, .style-chip.sel { background: rgba(124,106,247,.15); border-color: var(–accent); color: var(–text); }
+
+/* ── Properties Panel ──────────────────────────────── */
+.props-header {
+padding: 14px 14px 10px;
+border-bottom: 1px solid var(–border);
+font-size: 11px; font-weight: 600; letter-spacing: .5px;
+text-transform: uppercase; color: var(–text3);
+display: flex; align-items: center; justify-content: space-between;
+}
+.props-section { padding: 12px 14px; border-bottom: 1px solid var(–border); }
+.props-label {
+font-size: 10px; font-weight: 600; letter-spacing: .6px;
+text-transform: uppercase; color: var(–text3);
+margin-bottom: 8px;
+}
+
+.prop-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.prop-row label { font-size: 11px; color: var(–text2); width: 22px; flex-shrink: 0; }
+
+input[type=number], input[type=text] {
+width: 100%; background: var(–surface2);
+border: 1px solid var(–border);
+border-radius: var(–radius-sm);
+color: var(–text); font-family: ‘DM Mono’, monospace; font-size: 11px;
+padding: 5px 8px; outline: none;
+transition: border-color .15s;
+}
+input[type=number]:focus, input[type=text]:focus { border-color: var(–accent); }
+
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+input[type=color] {
+width: 100%; height: 32px;
+border: 1px solid var(–border); border-radius: var(–radius-sm);
+background: var(–surface2); cursor: pointer; padding: 2px 4px;
+}
+
+input[type=range] {
+width: 100%; accent-color: var(–accent); cursor: pointer;
+}
+
+select {
+width: 100%; background: var(–surface2);
+border: 1px solid var(–border);
+border-radius: var(–radius-sm);
+color: var(–text); font-family: inherit; font-size: 11px;
+padding: 5px 8px; outline: none; cursor: pointer;
+transition: border-color .15s;
+}
+select:focus { border-color: var(–accent); }
+
+.font-size-row { display: flex; gap: 6px; }
+.fs-btn {
+width: 26px; height: 26px; flex-shrink: 0;
+background: var(–surface2); border: 1px solid var(–border);
+border-radius: var(–radius-sm); color: var(–text2);
+cursor: pointer; font-size: 16px; line-height: 1;
+transition: all .1s; display: flex; align-items: center; justify-content: center;
+}
+.fs-btn:hover { border-color: var(–accent); color: var(–accent); }
+
+.icon-row { display: flex; gap: 4px; }
+.icon-btn {
+width: 28px; height: 28px;
+background: var(–surface2); border: 1px solid var(–border);
+border-radius: var(–radius-sm); color: var(–text2);
+cursor: pointer; font-size: 11px;
+display: flex; align-items: center; justify-content: center;
+transition: all .12s; font-family: inherit;
+}
+.icon-btn:hover, .icon-btn.active { border-color: var(–accent); color: var(–accent); background: rgba(124,106,247,.1); }
+
+.del-btn {
+width: 100%; padding: 8px;
+background: rgba(248,113,113,.08);
+border: 1px solid rgba(248,113,113,.2);
+border-radius: var(–radius);
+color: var(–danger); font-family: inherit; font-size: 12px;
+cursor: pointer; transition: all .15s;
+margin-top: 4px;
+}
+.del-btn:hover { background: rgba(248,113,113,.15); border-color: var(–danger); }
+
+/* ── Layers panel ──────────────────────────────────── */
+.layer-list { display: flex; flex-direction: column; gap: 3px; }
+.layer-item {
+display: flex; align-items: center; gap: 8px;
+padding: 6px 8px;
+border-radius: var(–radius-sm);
+cursor: pointer; color: var(–text2);
+transition: background .1s;
+border: 1px solid transparent;
+}
+.layer-item:hover { background: var(–surface2); }
+.layer-item.selected { background: rgba(124,106,247,.12); border-color: rgba(124,106,247,.3); color: var(–text); }
+.layer-icon { font-size: 14px; flex-shrink: 0; }
+.layer-name { flex: 1; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .1s; }
+.layer-item:hover .layer-actions { opacity: 1; }
+.layer-action-btn {
+width: 20px; height: 20px;
+background: none; border: none; color: var(–text3);
+cursor: pointer; border-radius: 3px;
+display: flex; align-items: center; justify-content: center;
+transition: color .1s;
+}
+.layer-action-btn:hover { color: var(–text); }
+
+/* ── Toast ─────────────────────────────────────────── */
+#toast {
+position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+background: var(–surface2); border: 1px solid var(–border);
+color: var(–text); padding: 10px 18px;
+border-radius: 40px; font-size: 12px;
+box-shadow: var(–shadow);
+opacity: 0; transition: all .25s;
+pointer-events: none; z-index: 9999;
+white-space: nowrap;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── Context menu ──────────────────────────────────── */
+#ctx-menu {
+position: fixed; display: none;
+background: var(–surface2); border: 1px solid var(–border);
+border-radius: var(–radius); padding: 4px 0;
+box-shadow: var(–shadow); z-index: 9000; min-width: 150px;
+}
+.ctx-item {
+display: flex; align-items: center; gap: 9px;
+padding: 7px 14px; font-size: 12px; color: var(–text2);
+cursor: pointer; transition: background .1s, color .1s;
+}
+.ctx-item:hover { background: rgba(124,106,247,.12); color: var(–text); }
+.ctx-sep { height: 1px; background: var(–border); margin: 3px 0; }
+.ctx-item.danger { color: var(–danger); }
+.ctx-item.danger:hover { background: rgba(248,113,113,.1); }
+
+/* ── Loading spinner ───────────────────────────────── */
+.spinner {
+width: 16px; height: 16px;
+border: 2px solid rgba(255,255,255,.2);
+border-top-color: #fff;
+border-radius: 50%;
+animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Canvas grid indicator ─────────────────────────── */
+.canvas-size-badge {
+position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+background: rgba(15,15,17,.8); border: 1px solid var(–border);
+color: var(–text3); font-family: ‘DM Mono’, monospace; font-size: 10px;
+padding: 3px 10px; border-radius: 20px;
+pointer-events: none;
+}
+
+/* ── Scrollbar ─────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(–border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(–text3); }
+
+/* ── Empty state in layers ─────────────────────────── */
+.empty-layers {
+text-align: center; color: var(–text3); font-size: 11px;
+padding: 24px 0; line-height: 1.7;
+}
+
+/* ── Tab content ─────────────────────────────────────── */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── Keyframe intro ─────────────────────────────────── */
+@keyframes fadeUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: none; } }
+#topbar, #sidebar, #props-panel { animation: fadeUp .3s ease both; }
+#canvas-wrap { animation: fadeUp .4s ease .1s both; }
+</style>
+
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Top Bar ── -->
+
+  <div id="topbar">
+    <div class="logo">Siiga <span>Studio</span></div>
+    <div class="tb-sep"></div>
+
+```
+<!-- File -->
+<button class="tb-btn" title="New design" onclick="newDesign()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+  New
+</button>
+
+<div class="tb-sep"></div>
+
+<!-- Edit actions -->
+<button class="tb-btn" id="btn-undo" title="Undo (Ctrl+Z)" onclick="historyUndo()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9,14 4,9 9,4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+</button>
+<button class="tb-btn" id="btn-redo" title="Redo (Ctrl+Y)" onclick="historyRedo()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15,14 20,9 15,4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+</button>
+
+<div class="tb-sep"></div>
+
+<!-- Arrange -->
+<button class="tb-btn" title="Bring Forward" onclick="bringForward()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><rect x="4" y="4" width="12" height="12" rx="2" opacity=".4"/></svg>
+  Forward
+</button>
+<button class="tb-btn" title="Send Backward" onclick="sendBackward()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="12" height="12" rx="2"/><rect x="8" y="8" width="12" height="12" rx="2" opacity=".4"/></svg>
+  Back
+</button>
+
+<div class="tb-sep"></div>
+<button class="tb-btn" title="Duplicate" onclick="duplicateSelected()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+  Duplicate
+</button>
+<button class="tb-btn" title="Delete" onclick="deleteSelected()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+</button>
+
+<div class="tb-spacer"></div>
+
+<!-- Zoom -->
+<div id="zoom-ctrl">
+  <button class="tb-btn" onclick="zoomOut()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
+  <span id="zoom-val">100%</span>
+  <button class="tb-btn" onclick="zoomIn()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
+  <button class="tb-btn" onclick="zoomFit()" title="Fit to screen">Fit</button>
+</div>
+
+<div class="tb-sep"></div>
+
+<!-- Export -->
+<button class="tb-btn" style="color:var(--accent2)" onclick="openExportMenu()">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  Export
+</button>
+
+<span class="tb-badge">β</span>
+```
+
+  </div>
+
+  <!-- ── Workspace ── -->
+
+  <div id="workspace">
+
+```
+<!-- ── Left Sidebar ── -->
+<div id="sidebar">
+  <div class="sidebar-tabs">
+    <button class="sidebar-tab active" onclick="switchTab('elements')" data-tab="elements">Add</button>
+    <button class="sidebar-tab" onclick="switchTab('templates')" data-tab="templates">Templates</button>
+    <button class="sidebar-tab" onclick="switchTab('ai')" data-tab="ai">AI</button>
+    <button class="sidebar-tab" onclick="switchTab('layers')" data-tab="layers">Layers</button>
+  </div>
+
+  <div class="sidebar-body">
+
+    <!-- ── Elements Tab ── -->
+    <div class="tab-content active" id="tab-elements">
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Basic Elements</div>
+        <div class="elem-grid">
+          <button class="elem-btn" onclick="addRect()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+            Rectangle
+          </button>
+          <button class="elem-btn" onclick="addCircle()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/></svg>
+            Circle
+          </button>
+          <button class="elem-btn" onclick="addTriangle()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12,3 21,21 3,21"/></svg>
+            Triangle
+          </button>
+          <button class="elem-btn" onclick="addLine()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="4" y1="20" x2="20" y2="4"/></svg>
+            Line
+          </button>
+          <button class="elem-btn" onclick="addText()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="4,7 4,4 20,4 20,7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            Text
+          </button>
+          <button class="elem-btn" onclick="addHeading()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 12h10M4 18h6"/></svg>
+            Heading
+          </button>
+          <button class="elem-btn" onclick="addStar()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
+            Star
+          </button>
+          <button class="elem-btn" onclick="addArrow()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12,5 19,12 12,19"/></svg>
+            Arrow
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Color Palette</div>
+        <div class="swatch-row" id="swatch-row"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Canvas Background</div>
+        <div class="swatch-row" id="bg-swatch-row"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Background Color</div>
+        <input type="color" id="bg-color-input" value="#ffffff" onchange="setCanvasBackground(this.value)" style="width:100%;height:34px;cursor:pointer;" />
+      </div>
+    </div>
+
+    <!-- ── Templates Tab ── -->
+    <div class="tab-content" id="tab-templates">
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Starter Templates</div>
+        <div class="template-grid" id="template-grid"></div>
+      </div>
+    </div>
+
+    <!-- ── AI Tab ── -->
+    <div class="tab-content" id="tab-ai">
+      <div class="ai-header">
+        <span style="font-size:14px">✦</span>
+        <strong style="font-size:13px">AI Magic</strong>
+        <span class="ai-badge">Beta</span>
+      </div>
+      <div class="sidebar-section">
+        <div class="props-label">Generate Image</div>
+        <textarea id="ai-prompt" rows="4" placeholder="A neon-lit cyberpunk cityscape at night, rain-soaked streets..."></textarea>
+        <div class="style-chips" id="style-chips">
+          <span class="style-chip" onclick="toggleStyleChip(this)">Photorealistic</span>
+          <span class="style-chip" onclick="toggleStyleChip(this)">Watercolor</span>
+          <span class="style-chip" onclick="toggleStyleChip(this)">Oil Painting</span>
+          <span class="style-chip" onclick="toggleStyleChip(this)">Minimalist</span>
+          <span class="style-chip" onclick="toggleStyleChip(this)">Retro</span>
+          <span class="style-chip" onclick="toggleStyleChip(this)">3D Render</span>
+        </div>
+        <button class="ai-btn" id="ai-gen-btn" onclick="generateAIImage()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          Generate with DALL·E 3
+        </button>
+        <p class="ai-note">Provide your OpenAI API key in the settings or the generated image will be a placeholder demo.</p>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="props-label">AI API Key</div>
+        <input type="text" id="ai-key-input" placeholder="sk-..." style="font-family: 'DM Mono', monospace; font-size:11px;" />
+        <button class="ai-btn" style="margin-top:6px; background: var(--surface2); border: 1px solid var(--border); color: var(--text2);" onclick="saveAPIKey()">Save Key</button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="props-label">AI Backgrounds</div>
+        <p style="font-size:11px; color:var(--text3); line-height:1.6;">Generate AI background colors with gradient magic below.</p>
+        <div class="style-chips" style="margin-top:8px">
+          <span class="style-chip" onclick="applyGradientBg('sunset')">🌅 Sunset</span>
+          <span class="style-chip" onclick="applyGradientBg('ocean')">🌊 Ocean</span>
+          <span class="style-chip" onclick="applyGradientBg('forest')">🌿 Forest</span>
+          <span class="style-chip" onclick="applyGradientBg('cosmic')">🌌 Cosmic</span>
+          <span class="style-chip" onclick="applyGradientBg('ember')">🔥 Ember</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Layers Tab ── -->
+    <div class="tab-content" id="tab-layers">
+      <div class="sidebar-section">
+        <div class="sidebar-section-title">Layers</div>
+        <div class="layer-list" id="layer-list">
+          <div class="empty-layers">No elements yet.<br/>Add shapes or text<br/>to get started.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Canvas Area ── -->
+<div id="canvas-area">
+  <span class="canvas-size-badge" id="canvas-size-badge">800 × 600</span>
+  <div id="canvas-wrap">
+    <canvas id="c"></canvas>
+  </div>
+</div>
+
+<!-- ── Properties Panel ── -->
+<div id="props-panel">
+  <div class="props-header">
+    <span>Properties</span>
+    <svg id="props-close" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="cursor:pointer;color:var(--text3)" onclick="closePropsPanel()"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  </div>
+  <div id="props-content">
+    <div style="padding:24px 14px;text-align:center;color:var(--text3);font-size:11px;line-height:1.7;">
+      Select an element<br/>to see its properties.
+    </div>
+  </div>
+</div>
+```
+
+  </div>
+</div>
+
+<!-- ── Context Menu ── -->
+
+<div id="ctx-menu">
+  <div class="ctx-item" onclick="duplicateSelected(); closeCtxMenu()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Duplicate
+  </div>
+  <div class="ctx-item" onclick="bringForward(); closeCtxMenu()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="12" height="12" rx="2"/><rect x="4" y="4" width="12" height="12" rx="2" opacity=".4"/></svg>
+    Bring Forward
+  </div>
+  <div class="ctx-item" onclick="sendBackward(); closeCtxMenu()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="12" height="12" rx="2"/><rect x="8" y="8" width="12" height="12" rx="2" opacity=".4"/></svg>
+    Send Backward
+  </div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="groupSelected(); closeCtxMenu()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="9" height="9"/><rect x="13" y="2" width="9" height="9"/><rect x="2" y="13" width="9" height="9"/><rect x="13" y="13" width="9" height="9"/></svg>
+    Group
+  </div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item danger" onclick="deleteSelected(); closeCtxMenu()">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+    Delete
+  </div>
+</div>
+
+<!-- ── Export Menu ── -->
+
+<div id="export-menu" style="display:none;position:fixed;top:56px;right:14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:8px 0;box-shadow:var(--shadow);z-index:5000;min-width:160px;">
+  <div class="ctx-item" onclick="exportAs('png');closeExportMenu()">📄 Export as PNG</div>
+  <div class="ctx-item" onclick="exportAs('jpg');closeExportMenu()">🖼️ Export as JPG</div>
+  <div class="ctx-item" onclick="exportAs('svg');closeExportMenu()">✏️ Export as SVG</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="exportAs('json');closeExportMenu()">💾 Save as JSON</div>
+</div>
+
+<!-- ── Toast ── -->
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STUDIO.JS — Main Application Logic
+// ═══════════════════════════════════════════════════════
+
+// ── State ────────────────────────────────────────────
+let canvas, zoomLevel = 1;
+let history = [], historyIdx = -1, isHistoryAction = false;
+let selectedStyleChip = null;
+let openAIKey = localStorage.getItem('siiga_openai_key') || '';
+
+const CANVAS_W = 800, CANVAS_H = 600;
+
+const COLORS = [
+  '#f87171','#fb923c','#fbbf24','#a3e635','#34d399',
+  '#38bdf8','#818cf8','#c084fc','#f472b6','#ffffff',
+  '#e2e8f0','#94a3b8','#475569','#1e293b','#000000',
+];
+
+const BG_COLORS = [
+  '#ffffff','#f8f9ff','#f0f4ff','#fff7ed','#f0fdf4',
+  '#1e293b','#0f172a','#18181c','#fef3c7','#fce7f3',
+];
+
+// ── Init ─────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  initCanvas();
+  renderSwatches();
+  renderTemplates();
+  initKeyboard();
+  if (openAIKey) document.getElementById('ai-key-input').value = openAIKey;
+});
+
+function initCanvas() {
+  canvas = new fabric.Canvas('c', {
+    width: CANVAS_W, height: CANVAS_H,
+    backgroundColor: '#ffffff',
+    selection: true,
+    preserveObjectStacking: true,
+    fireRightClick: true,
+    stopContextMenu: true,
+  });
+
+  canvas.on('selection:created', onSelectionChange);
+  canvas.on('selection:updated', onSelectionChange);
+  canvas.on('selection:cleared', onSelectionCleared);
+  canvas.on('object:modified', onObjectModified);
+  canvas.on('object:added', () => { saveHistory(); updateLayers(); });
+  canvas.on('object:removed', () => { updateLayers(); });
+  canvas.on('mouse:down', onMouseDown);
+
+  // Right click context menu
+  canvas.on('mouse:down', (opt) => {
+    if (opt.e.button === 2) {
+      const target = canvas.findTarget(opt.e);
+      if (target) {
+        canvas.setActiveObject(target);
+        canvas.renderAll();
+        showCtxMenu(opt.e.clientX, opt.e.clientY);
+      }
+    }
+  });
+
+  saveHistory();
+  console.log('✦ Siiga Studio canvas initialized', CANVAS_W + 'x' + CANVAS_H);
+}
+
+// ── Swatches ─────────────────────────────────────────
+function renderSwatches() {
+  const row = document.getElementById('swatch-row');
+  COLORS.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'swatch';
+    d.style.background = c;
+    if (c === '#ffffff' || c === '#e2e8f0') d.style.border = '2px solid var(--border)';
+    d.title = c;
+    d.onclick = () => applyColorToSelected(c);
+    row.appendChild(d);
+  });
+
+  const bgRow = document.getElementById('bg-swatch-row');
+  BG_COLORS.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'swatch';
+    d.style.background = c;
+    if (c === '#ffffff') d.style.border = '2px solid var(--border)';
+    d.title = 'Set background: ' + c;
+    d.onclick = () => setCanvasBackground(c);
+    bgRow.appendChild(d);
+  });
+}
+
+function applyColorToSelected(color) {
+  const obj = canvas.getActiveObject();
+  if (!obj) { toast('Select an element first'); return; }
+  if (obj.type === 'i-text' || obj.type === 'text') {
+    obj.set({ fill: color });
+  } else {
+    obj.set({ fill: color });
+  }
+  canvas.renderAll();
+  updatePropsPanel(obj);
+  saveHistory();
+}
+
+// ── Templates ─────────────────────────────────────────
+const TEMPLATES = [
+  { name: 'Minimal Poster', bg: '#0f172a', elements: [
+    { type: 'rect', x: 60, y: 60, w: 180, h: 6, fill: '#7c6af7' },
+    { type: 'text', text: 'STUDIO', x: 60, y: 90, size: 28, fill: '#e8e8f0', weight: 'bold' },
+    { type: 'text', text: 'Design, Create, Inspire', x: 60, y: 130, size: 11, fill: '#8888a0' },
+    { type: 'rect', x: 60, y: 200, w: 80, h: 80, fill: '#7c6af7', rx: 40 },
+  ]},
+  { name: 'Colorful Card', bg: '#fff7ed', elements: [
+    { type: 'rect', x: 30, y: 30, w: 240, h: 160, fill: '#fb923c', rx: 16 },
+    { type: 'text', text: 'Hello!', x: 70, y: 90, size: 32, fill: '#fff', weight: 'bold' },
+    { type: 'circle', x: 180, y: 170, r: 30, fill: '#fbbf24' },
+  ]},
+  { name: 'Dark Banner', bg: '#1e293b', elements: [
+    { type: 'rect', x: 0, y: 80, w: 300, h: 4, fill: '#38bdf8' },
+    { type: 'text', text: 'COMING SOON', x: 30, y: 115, size: 18, fill: '#38bdf8', weight: '600' },
+    { type: 'text', text: 'Something big is brewing.', x: 30, y: 145, size: 12, fill: '#94a3b8' },
+  ]},
+  { name: 'Gradient Vibe', bg: '#f0f4ff', elements: [
+    { type: 'circle', x: 50, y: 50, r: 90, fill: '#c084fc' },
+    { type: 'circle', x: 180, y: 120, r: 60, fill: '#818cf8' },
+    { type: 'text', text: 'Create', x: 60, y: 90, size: 30, fill: '#fff', weight: 'bold' },
+  ]},
+];
+
+function renderTemplates() {
+  const grid = document.getElementById('template-grid');
+  TEMPLATES.forEach((tpl, i) => {
+    const card = document.createElement('div');
+    card.className = 'template-card';
+    const preview = document.createElement('canvas');
+    preview.width = 100; preview.height = 133;
+    card.appendChild(preview);
+    const label = document.createElement('div');
+    label.className = 'template-label';
+    label.textContent = tpl.name;
+    card.appendChild(label);
+    card.onclick = () => applyTemplate(tpl);
+    grid.appendChild(card);
+
+    // Draw mini preview
+    const ctx = preview.getContext('2d');
+    ctx.fillStyle = tpl.bg;
+    ctx.fillRect(0, 0, 100, 133);
+    const scaleX = 100 / 300, scaleY = 133 / 200;
+    tpl.elements.forEach(el => {
+      ctx.save();
+      ctx.fillStyle = el.fill || '#7c6af7';
+      if (el.type === 'rect') {
+        if (el.rx) { roundRect(ctx, el.x * scaleX, el.y * scaleY, el.w * scaleX, el.h * scaleY, el.rx * scaleX); ctx.fill(); }
+        else { ctx.fillRect(el.x * scaleX, el.y * scaleY, el.w * scaleX, el.h * scaleY); }
+      } else if (el.type === 'circle') {
+        ctx.beginPath(); ctx.arc(el.x * scaleX, el.y * scaleY, el.r * scaleX, 0, Math.PI * 2); ctx.fill();
+      } else if (el.type === 'text') {
+        ctx.font = `${el.weight || 'normal'} ${el.size * scaleX * 1.5}px 'DM Sans', sans-serif`;
+        ctx.fillText(el.text, el.x * scaleX, el.y * scaleY);
+      }
+      ctx.restore();
+    });
+  });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function applyTemplate(tpl) {
+  canvas.clear();
+  canvas.backgroundColor = tpl.bg;
+  tpl.elements.forEach(el => {
+    const scaleX = CANVAS_W / 300, scaleY = CANVAS_H / 200;
+    if (el.type === 'rect') {
+      const r = new fabric.Rect({
+        left: el.x * scaleX, top: el.y * scaleY,
+        width: el.w * scaleX, height: el.h * scaleY,
+        fill: el.fill, rx: el.rx || 0, ry: el.rx || 0,
+      });
+      canvas.add(r);
+    } else if (el.type === 'circle') {
+      const c = new fabric.Circle({
+        left: (el.x - el.r) * scaleX, top: (el.y - el.r) * scaleY,
+        radius: el.r * scaleX, fill: el.fill,
+      });
+      canvas.add(c);
+    } else if (el.type === 'text') {
+      const t = new fabric.IText(el.text, {
+        left: el.x * scaleX, top: el.y * scaleY,
+        fontSize: el.size * Math.min(scaleX, scaleY),
+        fill: el.fill,
+        fontWeight: el.weight || 'normal',
+        fontFamily: 'DM Sans',
+      });
+      canvas.add(t);
+    }
+  });
+  document.getElementById('bg-color-input').value = tpl.bg.length === 7 ? tpl.bg : '#ffffff';
+  canvas.renderAll();
+  saveHistory(); updateLayers();
+  toast(`Template "${tpl.name}" applied ✓`);
+}
+
+// ── Add Elements ──────────────────────────────────────
+function addRect() {
+  const r = new fabric.Rect({
+    left: rand(100, 400), top: rand(100, 300),
+    width: 160, height: 120,
+    fill: randAccent(),
+    rx: 8, ry: 8,
+    strokeWidth: 0,
+  });
+  r.customName = 'Rectangle';
+  canvas.add(r); canvas.setActiveObject(r); canvas.renderAll();
+  toast('Rectangle added');
+}
+
+function addCircle() {
+  const c = new fabric.Circle({
+    left: rand(100, 400), top: rand(100, 300),
+    radius: 70, fill: randAccent(),
+  });
+  c.customName = 'Circle';
+  canvas.add(c); canvas.setActiveObject(c); canvas.renderAll();
+  toast('Circle added');
+}
+
+function addTriangle() {
+  const t = new fabric.Triangle({
+    left: rand(100, 400), top: rand(100, 300),
+    width: 120, height: 120, fill: randAccent(),
+  });
+  t.customName = 'Triangle';
+  canvas.add(t); canvas.setActiveObject(t); canvas.renderAll();
+  toast('Triangle added');
+}
+
+function addLine() {
+  const l = new fabric.Line([50, 100, 250, 100], {
+    left: rand(100, 350), top: rand(100, 350),
+    stroke: '#7c6af7', strokeWidth: 3,
+    fill: 'transparent',
+  });
+  l.customName = 'Line';
+  canvas.add(l); canvas.setActiveObject(l); canvas.renderAll();
+  toast('Line added');
+}
+
+function addText() {
+  const t = new fabric.IText('Click to edit text', {
+    left: rand(80, 350), top: rand(100, 350),
+    fontSize: 22, fill: '#1e293b',
+    fontFamily: 'DM Sans', fontWeight: '400',
+  });
+  t.customName = 'Text';
+  canvas.add(t); canvas.setActiveObject(t); canvas.renderAll();
+  toast('Text added — double-click to edit');
+}
+
+function addHeading() {
+  const t = new fabric.IText('Your Heading', {
+    left: rand(60, 300), top: rand(80, 280),
+    fontSize: 48, fill: '#0f172a',
+    fontFamily: 'Instrument Serif', fontWeight: '400',
+  });
+  t.customName = 'Heading';
+  canvas.add(t); canvas.setActiveObject(t); canvas.renderAll();
+  toast('Heading added');
+}
+
+function addStar() {
+  const points = starPoints(5, 70, 30, 75, 75);
+  const s = new fabric.Polygon(points, {
+    left: rand(100, 400), top: rand(100, 300),
+    fill: '#fbbf24', originX: 'center', originY: 'center',
+  });
+  s.customName = 'Star';
+  canvas.add(s); canvas.setActiveObject(s); canvas.renderAll();
+  toast('Star added');
+}
+
+function addArrow() {
+  const arrow = new fabric.Group([
+    new fabric.Line([0, 0, 140, 0], { stroke: '#38bdf8', strokeWidth: 3 }),
+    new fabric.Triangle({ width: 20, height: 20, fill: '#38bdf8', left: 130, top: -10 }),
+  ], { left: rand(100, 350), top: rand(100, 350) });
+  arrow.customName = 'Arrow';
+  canvas.add(arrow); canvas.setActiveObject(arrow); canvas.renderAll();
+  toast('Arrow added');
+}
+
+function starPoints(n, outerR, innerR, cx, cy) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (Math.PI / n) * i - Math.PI / 2;
+    pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+  }
+  return pts;
+}
+
+// ── Selection / Properties ─────────────────────────
+function onMouseDown(opt) {
+  if (opt.e.button !== 2) closeCtxMenu();
+}
+
+function onSelectionChange(e) {
+  const obj = e.selected?.[0] || canvas.getActiveObject();
+  if (obj) updatePropsPanel(obj);
+  updateLayers();
+}
+
+function onSelectionCleared() {
+  document.getElementById('props-content').innerHTML = `
+    <div style="padding:24px 14px;text-align:center;color:var(--text3);font-size:11px;line-height:1.7;">
+      Select an element<br/>to see its properties.
+    </div>`;
+  updateLayers();
+}
+
+function onObjectModified(e) {
+  updatePropsPanel(e.target);
+  saveHistory();
+  updateLayers();
+}
+
+function updatePropsPanel(obj) {
+  if (!obj) return;
+  const isText = obj.type === 'i-text' || obj.type === 'text';
+  const isGroup = obj.type === 'group';
+
+  const fill = obj.fill || '#7c6af7';
+  const stroke = obj.stroke || 'transparent';
+  const opacity = Math.round((obj.opacity || 1) * 100);
+  const x = Math.round(obj.left || 0);
+  const y = Math.round(obj.top || 0);
+  const w = Math.round(obj.getScaledWidth ? obj.getScaledWidth() : (obj.width || 0));
+  const h = Math.round(obj.getScaledHeight ? obj.getScaledHeight() : (obj.height || 0));
+  const angle = Math.round(obj.angle || 0);
+
+  let html = `
+    <div class="props-section">
+      <div class="props-label">Position & Size</div>
+      <div class="two-col">
+        <div>
+          <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">X</div>
+          <input type="number" value="${x}" onchange="setPropXY('left', +this.value)" />
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Y</div>
+          <input type="number" value="${y}" onchange="setPropXY('top', +this.value)" />
+        </div>
+      </div>
+      <div class="two-col" style="margin-top:6px">
+        <div>
+          <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">W</div>
+          <input type="number" value="${w}" onchange="setPropSize('w', +this.value)" />
+        </div>
+        <div>
+          <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">H</div>
+          <input type="number" value="${h}" onchange="setPropSize('h', +this.value)" />
+        </div>
+      </div>
+      <div style="margin-top:6px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Rotation °</div>
+        <input type="number" value="${angle}" onchange="setPropAngle(+this.value)" />
+      </div>
+    </div>
+
+    <div class="props-section">
+      <div class="props-label">Appearance</div>
+      <div style="margin-bottom:8px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Fill Color</div>
+        <input type="color" value="${fillToHex(fill)}" onchange="setPropFill(this.value)" />
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Stroke Color</div>
+        <input type="color" value="${fillToHex(stroke)}" onchange="setPropStroke(this.value)" />
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Stroke Width</div>
+        <input type="number" value="${obj.strokeWidth || 0}" min="0" max="20" onchange="setPropStrokeWidth(+this.value)" />
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Opacity ${opacity}%</div>
+        <input type="range" min="0" max="100" value="${opacity}" oninput="setPropOpacity(+this.value); this.previousElementSibling.textContent='Opacity '+this.value+'%'" />
+      </div>
+    </div>`;
+
+  if (isText) {
+    const fontSize = obj.fontSize || 22;
+    const fontFamily = obj.fontFamily || 'DM Sans';
+    const fontWeight = obj.fontWeight || '400';
+    const fontStyle = obj.fontStyle || 'normal';
+    const textDecoration = obj.underline ? 'underline' : 'none';
+    const align = obj.textAlign || 'left';
+
+    html += `
+    <div class="props-section">
+      <div class="props-label">Typography</div>
+      <div style="margin-bottom:8px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Font Family</div>
+        <select onchange="setTextProp('fontFamily', this.value)">
+          ${['DM Sans','Instrument Serif','Georgia','Arial','Courier New','Trebuchet MS','Impact','Verdana'].map(f =>
+            `<option ${fontFamily === f ? 'selected' : ''}>${f}</option>`).join('')}
+        </select>
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:3px;">Font Size</div>
+        <div class="font-size-row">
+          <button class="fs-btn" onclick="changeFontSize(-2)">−</button>
+          <input type="number" value="${fontSize}" min="6" max="300" style="flex:1" onchange="setTextProp('fontSize', +this.value)" />
+          <button class="fs-btn" onclick="changeFontSize(2)">+</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--text3);margin-bottom:5px;">Style</div>
+        <div class="icon-row">
+          <button class="icon-btn ${fontWeight === 'bold' || fontWeight >= 700 ? 'active' : ''}" onclick="toggleTextBold()" title="Bold"><strong>B</strong></button>
+          <button class="icon-btn ${fontStyle === 'italic' ? 'active' : ''}" onclick="toggleTextItalic()" title="Italic"><em>I</em></button>
+          <button class="icon-btn ${textDecoration === 'underline' ? 'active' : ''}" onclick="toggleTextUnderline()" title="Underline"><u>U</u></button>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <div style="font-size:10px;color:var(--text3);margin-bottom:5px;">Alignment</div>
+        <div class="icon-row">
+          <button class="icon-btn ${align === 'left' ? 'active' : ''}" onclick="setTextAlign('left')" title="Left">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
+          </button>
+          <button class="icon-btn ${align === 'center' ? 'active' : ''}" onclick="setTextAlign('center')" title="Center">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
+          <button class="icon-btn ${align === 'right' ? 'active' : ''}" onclick="setTextAlign('right')" title="Right">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // Arrange
+  html += `
+    <div class="props-section">
+      <div class="props-label">Arrange</div>
+      <div class="two-col">
+        <button class="icon-btn" style="width:100%;justify-content:center;font-size:11px;height:30px" onclick="bringForward()">↑ Forward</button>
+        <button class="icon-btn" style="width:100%;justify-content:center;font-size:11px;height:30px" onclick="sendBackward()">↓ Backward</button>
+      </div>
+      <div class="two-col" style="margin-top:6px">
+        <button class="icon-btn" style="width:100%;justify-content:center;font-size:11px;height:30px" onclick="bringToFront()">⬆ Front</button>
+        <button class="icon-btn" style="width:100%;justify-content:center;font-size:11px;height:30px" onclick="sendToBack()">⬇ Back</button>
+      </div>
+    </div>
+    <div class="props-section">
+      <button class="del-btn" onclick="deleteSelected()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:middle;margin-right:5px"><polyline points="3,6 5,6 21,6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        Delete Element
+      </button>
+    </div>`;
+
+  document.getElementById('props-content').innerHTML = html;
+}
+
+// ── Property setters ──────────────────────────────────
+function getActive() { return canvas.getActiveObject(); }
+
+function setPropXY(prop, val) {
+  const obj = getActive(); if (!obj) return;
+  obj.set(prop, val); canvas.renderAll(); saveHistory();
+}
+
+function setPropSize(dim, val) {
+  const obj = getActive(); if (!obj) return;
+  if (dim === 'w') {
+    const scaleX = val / obj.width;
+    obj.set({ scaleX });
+  } else {
+    const scaleY = val / obj.height;
+    obj.set({ scaleY });
+  }
+  canvas.renderAll(); saveHistory();
+}
+
+function setPropAngle(val) {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ angle: val }); canvas.renderAll(); saveHistory();
+}
+
+function setPropFill(val) {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ fill: val }); canvas.renderAll(); saveHistory();
+}
+
+function setPropStroke(val) {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ stroke: val }); canvas.renderAll(); saveHistory();
+}
+
+function setPropStrokeWidth(val) {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ strokeWidth: val }); canvas.renderAll(); saveHistory();
+}
+
+function setPropOpacity(val) {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ opacity: val / 100 }); canvas.renderAll();
+}
+
+function setTextProp(prop, val) {
+  const obj = getActive(); if (!obj) return;
+  obj.set(prop, val); canvas.renderAll(); saveHistory();
+}
+
+function changeFontSize(delta) {
+  const obj = getActive(); if (!obj) return;
+  const cur = obj.fontSize || 22;
+  obj.set({ fontSize: Math.max(6, cur + delta) });
+  canvas.renderAll(); saveHistory();
+  updatePropsPanel(obj);
+}
+
+function toggleTextBold() {
+  const obj = getActive(); if (!obj) return;
+  const isBold = obj.fontWeight === 'bold' || obj.fontWeight >= 700;
+  obj.set({ fontWeight: isBold ? '400' : 'bold' });
+  canvas.renderAll(); saveHistory(); updatePropsPanel(obj);
+}
+
+function toggleTextItalic() {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ fontStyle: obj.fontStyle === 'italic' ? 'normal' : 'italic' });
+  canvas.renderAll(); saveHistory(); updatePropsPanel(obj);
+}
+
+function toggleTextUnderline() {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ underline: !obj.underline });
+  canvas.renderAll(); saveHistory(); updatePropsPanel(obj);
+}
+
+function setTextAlign(align) {
+  const obj = getActive(); if (!obj) return;
+  obj.set({ textAlign: align });
+  canvas.renderAll(); saveHistory(); updatePropsPanel(obj);
+}
+
+// ── Object operations ─────────────────────────────────
+function deleteSelected() {
+  const obj = getActive();
+  if (!obj) { toast('Nothing selected'); return; }
+  if (obj.type === 'activeSelection') {
+    obj.forEachObject(o => canvas.remove(o));
+    canvas.discardActiveObject();
+  } else {
+    canvas.remove(obj);
+  }
+  canvas.renderAll(); saveHistory(); updateLayers();
+  toast('Deleted');
+}
+
+function duplicateSelected() {
+  const obj = getActive(); if (!obj) return;
+  obj.clone(cloned => {
+    cloned.set({ left: obj.left + 20, top: obj.top + 20 });
+    canvas.add(cloned); canvas.setActiveObject(cloned); canvas.renderAll();
+    saveHistory(); updateLayers(); toast('Duplicated');
+  });
+}
+
+function bringForward() {
+  const obj = getActive(); if (!obj) return;
+  canvas.bringForward(obj); canvas.renderAll(); updateLayers();
+}
+
+function sendBackward() {
+  const obj = getActive(); if (!obj) return;
+  canvas.sendBackwards(obj); canvas.renderAll(); updateLayers();
+}
+
+function bringToFront() {
+  const obj = getActive(); if (!obj) return;
+  canvas.bringToFront(obj); canvas.renderAll(); updateLayers();
+}
+
+function sendToBack() {
+  const obj = getActive(); if (!obj) return;
+  canvas.sendToBack(obj); canvas.renderAll(); updateLayers();
+}
+
+function groupSelected() {
+  const active = canvas.getActiveObject();
+  if (!active || active.type !== 'activeSelection') { toast('Select multiple elements to group'); return; }
+  active.toGroup();
+  canvas.renderAll(); saveHistory(); updateLayers(); toast('Grouped');
+}
+
+// ── Canvas Background ─────────────────────────────────
+function setCanvasBackground(color) {
+  canvas.backgroundColor = color;
+  canvas.renderAll();
+  document.getElementById('bg-color-input').value = color.length === 7 ? color : '#ffffff';
+  saveHistory();
+}
+
+function applyGradientBg(type) {
+  const gradients = {
+    sunset: { colorStops: [{ offset: 0, color: '#ff6b6b' }, { offset: 0.5, color: '#feca57' }, { offset: 1, color: '#ff9ff3' }] },
+    ocean:  { colorStops: [{ offset: 0, color: '#0093E9' }, { offset: 1, color: '#80D0C7' }] },
+    forest: { colorStops: [{ offset: 0, color: '#134E5E' }, { offset: 1, color: '#71B280' }] },
+    cosmic: { colorStops: [{ offset: 0, color: '#0f0c29' }, { offset: 0.5, color: '#302b63' }, { offset: 1, color: '#24243e' }] },
+    ember:  { colorStops: [{ offset: 0, color: '#f7971e' }, { offset: 1, color: '#ffd200' }] },
+  };
+  const g = gradients[type];
+  const gradient = new fabric.Gradient({
+    type: 'linear',
+    gradientUnits: 'pixels',
+    coords: { x1: 0, y1: 0, x2: CANVAS_W, y2: CANVAS_H },
+    colorStops: g.colorStops,
+  });
+  canvas.setBackgroundColor(gradient, () => canvas.renderAll());
+  saveHistory(); toast(`${type.charAt(0).toUpperCase()+type.slice(1)} gradient applied ✦`);
+}
+
+// ── Zoom ──────────────────────────────────────────────
+function setZoom(level) {
+  zoomLevel = Math.max(.1, Math.min(5, level));
+  canvas.setZoom(zoomLevel);
+  canvas.setWidth(CANVAS_W * zoomLevel);
+  canvas.setHeight(CANVAS_H * zoomLevel);
+  document.getElementById('zoom-val').textContent = Math.round(zoomLevel * 100) + '%';
+}
+
+function zoomIn() { setZoom(zoomLevel + 0.1); }
+function zoomOut() { setZoom(zoomLevel - 0.1); }
+function zoomFit() {
+  const area = document.getElementById('canvas-area');
+  const scaleX = (area.clientWidth - 80) / CANVAS_W;
+  const scaleY = (area.clientHeight - 80) / CANVAS_H;
+  setZoom(Math.min(scaleX, scaleY));
+}
+
+// Mouse wheel zoom
+document.getElementById('canvas-area').addEventListener('wheel', (e) => {
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    setZoom(zoomLevel + (e.deltaY > 0 ? -0.05 : 0.05));
+  }
+}, { passive: false });
+
+// ── History ───────────────────────────────────────────
+function saveHistory() {
+  if (isHistoryAction) return;
+  const json = JSON.stringify(canvas.toJSON(['customName']));
+  history = history.slice(0, historyIdx + 1);
+  history.push(json);
+  if (history.length > 50) history.shift();
+  historyIdx = history.length - 1;
+}
+
+function historyUndo() {
+  if (historyIdx <= 0) { toast('Nothing to undo'); return; }
+  historyIdx--;
+  loadHistoryState(history[historyIdx]);
+  toast('Undo');
+}
+
+function historyRedo() {
+  if (historyIdx >= history.length - 1) { toast('Nothing to redo'); return; }
+  historyIdx++;
+  loadHistoryState(history[historyIdx]);
+  toast('Redo');
+}
+
+function loadHistoryState(json) {
+  isHistoryAction = true;
+  canvas.loadFromJSON(json, () => {
+    canvas.renderAll(); updateLayers(); isHistoryAction = false;
+  });
+}
+
+// ── Layers ────────────────────────────────────────────
+function updateLayers() {
+  const list = document.getElementById('layer-list');
+  const objects = canvas.getObjects();
+  if (!objects.length) {
+    list.innerHTML = '<div class="empty-layers">No elements yet.<br/>Add shapes or text<br/>to get started.</div>';
+    return;
+  }
+
+  const activeObj = canvas.getActiveObject();
+  list.innerHTML = '';
+
+  // Reverse so top layer is first
+  [...objects].reverse().forEach((obj, i) => {
+    const item = document.createElement('div');
+    item.className = 'layer-item' + (obj === activeObj ? ' selected' : '');
+    const name = obj.customName || obj.type || 'Element';
+    const icon = getLayerIcon(obj.type);
+    item.innerHTML = `
+      <span class="layer-icon">${icon}</span>
+      <span class="layer-name">${name}</span>
+      <div class="layer-actions">
+        <button class="layer-action-btn" onclick="event.stopPropagation();toggleLayerVisibility(${objects.length - 1 - i})" title="Toggle visibility">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>`;
+    item.onclick = () => { canvas.setActiveObject(obj); canvas.renderAll(); updatePropsPanel(obj); updateLayers(); };
+    list.appendChild(item);
+  });
+}
+
+function getLayerIcon(type) {
+  const icons = {
+    'rect': '▭', 'circle': '◯', 'triangle': '△',
+    'i-text': 'T', 'text': 'T', 'image': '🖼',
+    'line': '╱', 'polygon': '✦', 'group': '⊞',
+    'path': '✏',
+  };
+  return icons[type] || '◈';
+}
+
+function toggleLayerVisibility(idx) {
+  const obj = canvas.getObjects()[idx];
+  if (obj) { obj.visible = !obj.visible; canvas.renderAll(); }
+}
+
+// ── Export ─────────────────────────────────────────────
+function exportAs(format) {
+  if (format === 'png') {
+    const url = canvas.toDataURL({ format: 'png', multiplier: 2 });
+    downloadURL(url, 'siiga-studio.png');
+    toast('Exported as PNG ✓');
+  } else if (format === 'jpg') {
+    const url = canvas.toDataURL({ format: 'jpeg', quality: 0.92, multiplier: 2 });
+    downloadURL(url, 'siiga-studio.jpg');
+    toast('Exported as JPG ✓');
+  } else if (format === 'svg') {
+    const svg = canvas.toSVG();
+    const blob = new Blob([svg], { type: 'image/svg+xml' });
+    downloadURL(URL.createObjectURL(blob), 'siiga-studio.svg');
+    toast('Exported as SVG ✓');
+  } else if (format === 'json') {
+    const json = JSON.stringify(canvas.toJSON(['customName']), null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    downloadURL(URL.createObjectURL(blob), 'siiga-studio.json');
+    toast('Saved as JSON ✓');
+  }
+}
+
+function downloadURL(url, filename) {
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+}
+
+// ── AI Image Generation ───────────────────────────────
+async function generateAIImage() {
+  const prompt = document.getElementById('ai-prompt').value.trim();
+  if (!prompt) { toast('Enter a prompt first'); return; }
+
+  const key = openAIKey || document.getElementById('ai-key-input').value.trim();
+  const btn = document.getElementById('ai-gen-btn');
+
+  const selectedChips = [...document.querySelectorAll('.style-chip.sel')].map(c => c.textContent).join(', ');
+  const fullPrompt = selectedChips ? `${prompt}. Style: ${selectedChips}.` : prompt;
+
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Generating...';
+
+  if (!key) {
+    // Demo mode: place a gradient placeholder
+    await new Promise(r => setTimeout(r, 1200));
+    addPlaceholderImage(fullPrompt);
+    btn.disabled = false;
+    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg> Generate with DALL·E 3';
+    toast('Demo mode: add API key for real generation');
+    return;
+  }
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+      body: JSON.stringify({ model: 'dall-e-3', prompt: fullPrompt, n: 1, size: '1024x1024', response_format: 'url' }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || 'API error');
+    }
+
+    const data = await res.json();
+    const imageUrl = data.data?.[0]?.url;
+    if (!imageUrl) throw new Error('No image returned');
+
+    fabric.Image.fromURL(imageUrl, (img) => {
+      const scale = Math.min(400 / img.width, 400 / img.height);
+      img.set({ left: 50, top: 50, scaleX: scale, scaleY: scale });
+      img.customName = 'AI Image';
+      canvas.add(img); canvas.setActiveObject(img); canvas.renderAll();
+      saveHistory(); updateLayers();
+      toast('AI image added to canvas ✦');
+    }, { crossOrigin: 'anonymous' });
+
+  } catch (err) {
+    toast('Error: ' + err.message);
+    console.error(err);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg> Generate with DALL·E 3';
+}
+
+function addPlaceholderImage(prompt) {
+  const w = 320, h = 240;
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = w; tempCanvas.height = h;
+  const ctx = tempCanvas.getContext('2d');
+
+  // Random gradient placeholder
+  const colors = [
+    ['#7c6af7', '#5eead4'], ['#f87171', '#fbbf24'],
+    ['#38bdf8', '#818cf8'], ['#34d399', '#60a5fa'],
+  ];
+  const pick = colors[Math.floor(Math.random() * colors.length)];
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, pick[0]);
+  grad.addColorStop(1, pick[1]);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.font = 'bold 13px DM Sans, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('AI Placeholder', w / 2, h / 2 - 10);
+  ctx.font = '10px DM Sans, sans-serif';
+  const words = prompt.split(' ').slice(0, 6).join(' ');
+  ctx.fillText('"' + words + '..."', w / 2, h / 2 + 10);
+
+  const img = new fabric.Image(tempCanvas, {
+    left: 80, top: 80, scaleX: 1, scaleY: 1,
+  });
+  img.customName = 'AI Placeholder';
+  canvas.add(img); canvas.setActiveObject(img); canvas.renderAll();
+  saveHistory(); updateLayers();
+}
+
+function saveAPIKey() {
+  openAIKey = document.getElementById('ai-key-input').value.trim();
+  localStorage.setItem('siiga_openai_key', openAIKey);
+  toast('API key saved ✓');
+}
+
+function toggleStyleChip(el) {
+  el.classList.toggle('sel');
+}
+
+// ── New Design ────────────────────────────────────────
+function newDesign() {
+  if (!confirm('Start a new design? Unsaved work will be lost.')) return;
+  canvas.clear();
+  canvas.backgroundColor = '#ffffff';
+  canvas.renderAll();
+  saveHistory(); updateLayers();
+  toast('New design started');
+}
+
+// ── Context Menu ───────────────────────────────────────
+function showCtxMenu(x, y) {
+  const menu = document.getElementById('ctx-menu');
+  menu.style.display = 'block';
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+}
+function closeCtxMenu() {
+  document.getElementById('ctx-menu').style.display = 'none';
+}
+document.addEventListener('click', closeCtxMenu);
+
+// ── Export Menu ────────────────────────────────────────
+function openExportMenu() {
+  const m = document.getElementById('export-menu');
+  m.style.display = m.style.display === 'block' ? 'none' : 'block';
+}
+function closeExportMenu() {
+  document.getElementById('export-menu').style.display = 'none';
+}
+
+// ── Sidebar Tabs ───────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.sidebar-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(c => {
+    c.classList.toggle('active', c.id === 'tab-' + name);
+  });
+}
+
+// ── Props Panel ────────────────────────────────────────
+function closePropsPanel() {
+  document.getElementById('props-panel').classList.toggle('hidden');
+}
+
+// ── Keyboard Shortcuts ─────────────────────────────────
+function initKeyboard() {
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement.tagName.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); historyUndo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && e.key === 'z'))) { e.preventDefault(); historyRedo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'd') { e.preventDefault(); duplicateSelected(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { deleteSelected(); return; }
+    if (e.key === 'Escape') { canvas.discardActiveObject(); canvas.renderAll(); return; }
+
+    // Arrow nudge
+    const obj = getActive();
+    if (obj && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const map = { ArrowUp: [0,-step], ArrowDown: [0,step], ArrowLeft: [-step,0], ArrowRight: [step,0] };
+      const [dx, dy] = map[e.key];
+      obj.set({ left: obj.left + dx, top: obj.top + dy });
+      canvas.renderAll();
+    }
+  });
+}
+
+// ── Helpers ───────────────────────────────────────────
+function rand(min, max) { return Math.floor(Math.random() * (max - min)) + min; }
+
+const ACCENT_COLORS = ['#7c6af7','#5eead4','#f87171','#fbbf24','#818cf8','#34d399','#38bdf8','#fb923c','#c084fc','#f472b6'];
+function randAccent() { return ACCENT_COLORS[Math.floor(Math.random() * ACCENT_COLORS.length)]; }
+
+function fillToHex(fill) {
+  if (!fill || fill === 'transparent' || fill === 'none') return '#000000';
+  if (typeof fill === 'string' && fill.startsWith('#') && fill.length === 7) return fill;
+  if (typeof fill === 'string' && fill.startsWith('#') && fill.length === 4) {
+    return '#' + fill[1]+fill[1]+fill[2]+fill[2]+fill[3]+fill[3];
+  }
+  return '#000000';
+}
+
+// ── Toast ─────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ── Initial welcome elements ──────────────────────────
+setTimeout(() => {
+  // Add a starter rectangle
+  const r = new fabric.Rect({
+    left: 80, top: 80, width: 200, height: 140,
+    fill: '#7c6af7', rx: 12, ry: 12,
+  });
+  r.customName = 'Rectangle';
+
+  // Add a text
+  const t = new fabric.IText('Welcome to Siiga Studio ✦', {
+    left: 80, top: 270,
+    fontSize: 28, fill: '#0f172a',
+    fontFamily: 'Instrument Serif',
+  });
+  t.customName = 'Heading';
+
+  const sub = new fabric.IText('Click any element to edit. Drag to move.', {
+    left: 80, top: 320,
+    fontSize: 14, fill: '#94a3b8',
+    fontFamily: 'DM Sans',
+  });
+  sub.customName = 'Subtext';
+
+  const c = new fabric.Circle({
+    left: 360, top: 60, radius: 90,
+    fill: '#5eead4', opacity: .7,
+  });
+  c.customName = 'Circle';
+
+  canvas.add(c, r, t, sub);
+  canvas.renderAll();
+  saveHistory(); updateLayers();
+}, 100);
+</script>
+
+</body>
+</html>
